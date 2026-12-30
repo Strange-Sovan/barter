@@ -22,6 +22,7 @@ const accountLinks = [
   { to: '/account/sales', label: 'Sales', icon: PackageCheck },
   { to: '/chat', label: 'Messages', icon: MessageSquare },
   { to: '/account/bids', label: 'My Bids', icon: Gavel },
+  { to: '/account/seller-bids', label: 'Auction Bids (Seller)', icon: Gavel },
   { to: '/account/plan', label: 'Plan', icon: Crown },
   { to: '/account/profile', label: 'Profile & Business', icon: User },
   { to: '/account/addresses', label: 'Addresses', icon: MapPin },

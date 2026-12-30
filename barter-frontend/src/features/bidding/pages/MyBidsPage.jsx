@@ -1,16 +1,32 @@
-import { useQuery } from '@tanstack/react-query'
-import { Link } from 'react-router-dom'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link, useNavigate } from 'react-router-dom'
+import { toast } from 'sonner'
 import { Gavel } from 'lucide-react'
 import { apiClient } from '@/api/client'
+import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
 import { EmptyState, ErrorState, LoadingState } from '@/components/common/StateViews'
 import { formatDate, formatPrice } from '@/lib/format'
 
 export function MyBidsPage() {
+  const navigate = useNavigate()
+  const qc = useQueryClient()
+
   const bidsQuery = useQuery({
     queryKey: ['my-bids'],
     queryFn: async () => (await apiClient.get('/auctions/my-bids')).data.data || [],
+  })
+
+  const confirmOrder = useMutation({
+    mutationFn: (listingId) =>
+      apiClient.post('/cart/items', { listing_id: listingId, quantity: 1 }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['cart'] })
+      toast.success('Added to cart at your approved bid price!')
+      navigate('/checkout')
+    },
+    onError: (err) => toast.error(err.message || 'Could not add item to cart.'),
   })
 
   if (bidsQuery.isLoading) return <LoadingState label="Loading your bids..." />
@@ -41,7 +57,20 @@ export function MyBidsPage() {
                     Current high: {formatPrice(b.current_amount)} · Placed {formatDate(b.created_at)}
                   </p>
                 </div>
-                <Badge variant="outline" className="capitalize">{b.status}</Badge>
+                <div className="flex items-center gap-3">
+                  <Badge variant={b.status === 'won' ? 'default' : 'outline'} className="capitalize">
+                    {b.status === 'won' ? 'Approved' : b.status}
+                  </Badge>
+                  {b.status === 'won' ? (
+                    <Button
+                      size="sm"
+                      disabled={confirmOrder.isPending}
+                      onClick={() => confirmOrder.mutate(b.listing_id)}
+                    >
+                      {confirmOrder.isPending ? 'Adding...' : 'Confirm Order'}
+                    </Button>
+                  ) : null}
+                </div>
               </CardContent>
             </Card>
           ))}

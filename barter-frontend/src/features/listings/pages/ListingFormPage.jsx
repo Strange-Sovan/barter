@@ -111,8 +111,30 @@ export function ListingFormPage() {
         duration: sd.duration || '',
         experience_years: sd.experience_years ?? '',
       })
+
+      if (l.selling_mode === 'auction') {
+        const toDateTimeLocal = (val) => {
+          if (!val) return ''
+          const d = new Date(val)
+          if (Number.isNaN(d.getTime())) return ''
+          const pad = (n) => String(n).padStart(2, '0')
+          return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+        }
+        apiClient
+          .get(`/auctions/listing/${id}`)
+          .then((res) => {
+            const a = res.data?.data
+            if (a) {
+              form.setValue('base_amount', a.base_amount ?? '')
+              form.setValue('increment_amount', a.increment_amount ?? 100)
+              form.setValue('starts_at', toDateTimeLocal(a.starts_at))
+              form.setValue('ends_at', toDateTimeLocal(a.ends_at))
+            }
+          })
+          .catch(() => {})
+      }
     }
-  }, [isEdit, listingQuery.data, form])
+  }, [isEdit, id, listingQuery.data, form])
 
   const handleFileSelect = (e) => {
     const files = Array.from(e.target.files || [])
@@ -314,26 +336,46 @@ export function ListingFormPage() {
                 />
               </div>
             ) : null}
-            {listingType === 'product' && form.watch('selling_mode') === 'auction' ? (
-              <div className="grid gap-4 rounded-lg border bg-muted/20 p-4 sm:col-span-2 sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <label className="text-sm font-medium">Base amount (INR)</label>
-                  <Input type="number" min="1" {...form.register('base_amount')} placeholder="1000" />
+            {listingType === 'product' && form.watch('selling_mode') === 'auction' ? (() => {
+              const pad = (n) => String(n).padStart(2, '0')
+              const nowDate = new Date()
+              const nowLocal = `${nowDate.getFullYear()}-${pad(nowDate.getMonth() + 1)}-${pad(nowDate.getDate())}T${pad(nowDate.getHours())}:${pad(nowDate.getMinutes())}`
+              const startVal = form.watch('starts_at')
+              return (
+                <div className="grid gap-4 rounded-lg border bg-muted/20 p-4 sm:col-span-2 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <label className="text-sm font-medium">Base amount (INR)</label>
+                    <Input type="number" min="1" {...form.register('base_amount')} placeholder="1000" />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-sm font-medium">Bid increment (INR)</label>
+                    <Input type="number" min="1" {...form.register('increment_amount')} placeholder="100" />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-sm font-medium">Starts at</label>
+                    <Input
+                      type="datetime-local"
+                      min={nowLocal}
+                      {...form.register('starts_at', {
+                        validate: (v) =>
+                          !v || new Date(v) >= new Date(Date.now() - 60000) || 'Start date cannot be in the past',
+                      })}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-sm font-medium">Ends at</label>
+                    <Input
+                      type="datetime-local"
+                      min={startVal || nowLocal}
+                      {...form.register('ends_at', {
+                        validate: (v) =>
+                          !v || !startVal || new Date(v) > new Date(startVal) || 'End date must be after start date',
+                      })}
+                    />
+                  </div>
                 </div>
-                <div className="space-y-1.5">
-                  <label className="text-sm font-medium">Bid increment (INR)</label>
-                  <Input type="number" min="1" {...form.register('increment_amount')} placeholder="100" />
-                </div>
-                <div className="space-y-1.5">
-                  <label className="text-sm font-medium">Starts at</label>
-                  <Input type="datetime-local" {...form.register('starts_at')} />
-                </div>
-                <div className="space-y-1.5">
-                  <label className="text-sm font-medium">Ends at</label>
-                  <Input type="datetime-local" {...form.register('ends_at')} />
-                </div>
-              </div>
-            ) : null}
+              )
+            })() : null}
           </CardContent>
         </Card>
 

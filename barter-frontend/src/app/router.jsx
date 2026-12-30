@@ -16,10 +16,12 @@ import { ProfilePage } from '@/features/profile/pages/ProfilePage'
 import { AddressesPage } from '@/features/profile/pages/AddressesPage'
 import { WishlistPage } from '@/features/wishlist/pages/WishlistPage'
 import { CartPage } from '@/features/cart/pages/CartPage'
+import { CheckoutPage } from '@/features/cart/pages/CheckoutPage'
 import { OrdersPage } from '@/features/cart/pages/OrdersPage'
 import { SalesPage } from '@/features/cart/pages/SalesPage'
 import { ChatPage } from '@/features/chat/pages/ChatPage'
 import { MyBidsPage } from '@/features/bidding/pages/MyBidsPage'
+import { SellerBidsPage } from '@/features/bidding/pages/SellerBidsPage'
 import { PlanPage } from '@/features/membership/pages/PlanPage'
 
 // Lazy-load admin pages so visitors don't download them
@@ -28,6 +30,7 @@ const AdminCategoriesPage = lazy(() => import('@/features/admin/pages/AdminCateg
 const AdminListingsPage = lazy(() => import('@/features/admin/pages/AdminListingsPage'))
 const AdminUsersPage = lazy(() => import('@/features/admin/pages/AdminUsersPage'))
 const AdminOrdersPage = lazy(() => import('@/features/admin/pages/AdminOrdersPage'))
+const AdminAuctionsPage = lazy(() => import('@/features/admin/pages/AdminAuctionsPage'))
 const AdminDisputesPage = lazy(() => import('@/features/admin/pages/AdminDisputesPage'))
 const AdminSettingsPage = lazy(() => import('@/features/admin/pages/AdminSettingsPage'))
 
@@ -51,7 +54,7 @@ export function AppRouter() {
         <Route element={<RequireUser />}>
           <Route path="/sell" element={<ListingFormPage />} />
           <Route path="/cart" element={<CartPage />} />
-          <Route path="/checkout" element={<Navigate to="/cart" replace />} />
+          <Route path="/checkout" element={<CheckoutPage />} />
           <Route path="/chat" element={<ChatPage />} />
           <Route path="/chat/:id" element={<ChatPage />} />
           <Route path="/account" element={<AccountLayout />}>
@@ -61,6 +64,7 @@ export function AppRouter() {
             <Route path="orders" element={<OrdersPage />} />
             <Route path="sales" element={<SalesPage />} />
             <Route path="bids" element={<MyBidsPage />} />
+            <Route path="seller-bids" element={<SellerBidsPage />} />
             <Route path="plan" element={<PlanPage />} />
             <Route path="profile" element={<ProfilePage />} />
             <Route path="addresses" element={<AddressesPage />} />
@@ -95,6 +99,9 @@ export function AppRouter() {
           </Route>
           <Route element={<RequireAdmin permission="orders.read" />}>
             <Route path="orders" element={<AdminSuspense><AdminOrdersPage /></AdminSuspense>} />
+          </Route>
+          <Route element={<RequireAdmin permission="listings.approve" />}>
+            <Route path="auctions" element={<AdminSuspense><AdminAuctionsPage /></AdminSuspense>} />
           </Route>
           <Route element={<RequireAdmin permission="disputes.resolve" />}>
             <Route path="disputes" element={<AdminSuspense><AdminDisputesPage /></AdminSuspense>} />

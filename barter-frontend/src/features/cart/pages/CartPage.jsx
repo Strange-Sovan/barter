@@ -93,13 +93,9 @@ export function CartPage() {
                   </select>
                 </div>
               ) : null}
-              <Button
-                className="w-full"
-                disabled={checkout.isPending}
-                onClick={() => checkout.mutate(addressId || null)}
-              >
-                {checkout.isPending ? 'Creating hold...' : 'Checkout (15m hold)'}
-              </Button>
+              <Link to="/checkout" className="block">
+                <Button className="w-full">Proceed to Checkout</Button>
+              </Link>
             </CardContent>
           </Card>
         </div>
