@@ -1,325 +1,161 @@
-import { useEffect, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
-import {
-  ArrowLeft,
-  ArrowRight,
-  CheckCircle2,
-  RefreshCw,
-  ShieldCheck,
-  ShoppingBag,
-} from 'lucide-react';
-import { toast } from 'sonner';
+import { useEffect, useState } from 'react'
+import { useForm } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { z } from 'zod'
+import { ArrowLeft, Smartphone } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { useSendOtp, useVerifyOtp } from '../hooks'
 
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '../../../components/ui/dialog';
+const mobileSchema = z.object({
+  mobile: z.string().regex(/^[6-9]\d{9}$/, 'Enter a valid 10-digit mobile number'),
+})
 
-import useAuthStore from '../store/authStore';
+const otpSchema = z.object({
+  otp: z.string().regex(/^\d{4,6}$/, 'Enter the OTP sent to your mobile'),
+})
 
-export default function LoginPage() {
-  const navigate = useNavigate();
-  const location = useLocation();
+export function LoginPage() {
+  const [step, setStep] = useState('mobile')
+  const [mobile, setMobile] = useState('')
+  const [timer, setTimer] = useState(0)
 
-  const sendOtp = useAuthStore((state) => state.sendOtp);
-  const verifyOtp = useAuthStore((state) => state.verifyOtp);
-  const isLoading = useAuthStore((state) => state.isLoading);
-  const error = useAuthStore((state) => state.error);
-  const clearError = useAuthStore((state) => state.clearError);
+  const sendOtp = useSendOtp()
+  const verifyOtp = useVerifyOtp()
 
-  const [step, setStep] = useState('mobile');
-  const [mobile, setMobile] = useState('');
-  const [otp, setOtp] = useState('');
-  const [countdown, setCountdown] = useState(0);
-  const [developmentOtp, setDevelopmentOtp] = useState('');
+  const mobileForm = useForm({
+    resolver: zodResolver(mobileSchema),
+    defaultValues: { mobile: '' },
+  })
+
+  const otpForm = useForm({
+    resolver: zodResolver(otpSchema),
+    defaultValues: { otp: '' },
+  })
 
   useEffect(() => {
-    if (countdown <= 0) return undefined;
+    if (timer <= 0) return undefined
+    const id = setInterval(() => setTimer((t) => t - 1), 1000)
+    return () => clearInterval(id)
+  }, [timer])
 
-    const timer = setInterval(() => {
-      setCountdown((current) => Math.max(0, current - 1));
-    }, 1000);
+  const handleSendOtp = (values) => {
+    sendOtp.mutate(values.mobile, {
+      onSuccess: () => {
+        setMobile(values.mobile)
+        setStep('otp')
+        setTimer(30)
+      },
+      onError: (err) => {
+        mobileForm.setError('mobile', { message: err.message })
+      },
+    })
+  }
 
-    return () => clearInterval(timer);
-  }, [countdown]);
+  const handleVerifyOtp = (values) => {
+    verifyOtp.mutate(
+      { mobile, otp: values.otp },
+      {
+        onError: (err) => {
+          otpForm.setError('otp', { message: err.message })
+        },
+      },
+    )
+  }
 
-  const closeModal = () => {
-    navigate('/', { replace: true });
-  };
-
-  const handleSendOtp = async (event) => {
-    event.preventDefault();
-    clearError();
-
-    if (!/^[6-9]\d{9}$/.test(mobile)) {
-      toast.error('Please enter a valid 10-digit mobile number.');
-      return;
-    }
-
-    try {
-      const response = await sendOtp(mobile);
-
-      setDevelopmentOtp(response?.data?.developmentOtp || '');
-      setStep('otp');
-      setCountdown(30);
-      toast.success('OTP sent successfully.');
-    } catch (err) {
-      toast.error(err.response?.data?.message || 'Unable to send OTP.');
-    }
-  };
-
-  const handleVerifyOtp = async (event) => {
-    event.preventDefault();
-    clearError();
-
-    if (!/^\d{6}$/.test(otp)) {
-      toast.error('Please enter a valid 6-digit OTP.');
-      return;
-    }
-
-    try {
-      await verifyOtp(mobile, otp);
-      toast.success('Login successful!');
-
-      const destination = location.state?.from?.pathname || '/';
-      navigate(destination, { replace: true });
-    } catch (err) {
-      toast.error(err.response?.data?.message || 'OTP verification failed.');
-    }
-  };
-
-  const handleResendOtp = async () => {
-    if (countdown > 0 || isLoading) return;
-
-    clearError();
-    setOtp('');
-
-    try {
-      const response = await sendOtp(mobile);
-
-      setDevelopmentOtp(response?.data?.developmentOtp || '');
-      setCountdown(30);
-      toast.success('A new OTP has been sent.');
-    } catch (err) {
-      toast.error(err.response?.data?.message || 'Unable to resend OTP.');
-    }
-  };
-
-  const handleBack = () => {
-    setStep('mobile');
-    setOtp('');
-    setDevelopmentOtp('');
-    clearError();
-  };
+  const handleResend = () => {
+    if (timer > 0 || !mobile) return
+    sendOtp.mutate(mobile, {
+      onSuccess: () => setTimer(30),
+    })
+  }
 
   return (
-    <Dialog open onOpenChange={(open) => !open && closeModal()}>
-      <DialogContent
-        className="w-[calc(100%-2rem)] max-w-md overflow-hidden rounded-2xl border border-border bg-background p-0 shadow-2xl sm:max-w-md"
-      >
-        {/* Modal header */}
-        <div className="relative overflow-hidden bg-primary px-6 py-7 text-primary-foreground">
-          <div className="absolute -right-10 -top-16 h-40 w-40 rounded-full bg-white/10" />
-          <div className="absolute -bottom-20 -left-10 h-40 w-40 rounded-full bg-white/10" />
-
-          <div className="relative flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/15">
-              <ShoppingBag className="h-6 w-6" />
-            </div>
-
-            <div>
-              <p className="text-lg font-bold tracking-tight">Barter</p>
-              <p className="text-xs text-primary-foreground/75">
-                Exchange more. Discover more.
-              </p>
-            </div>
+    <div className="mx-auto flex max-w-md flex-col justify-center py-10">
+      <Card>
+        <CardHeader className="text-center">
+          <div className="mx-auto mb-2 flex h-11 w-11 items-center justify-center rounded-full bg-primary/10 text-primary">
+            <Smartphone className="h-5 w-5" />
           </div>
-
-          <div className="relative mt-7">
-            <p className="text-2xl font-bold tracking-tight">
-              {step === 'mobile' ? 'Welcome back!' : 'Verify your number'}
-            </p>
-            <p className="mt-1 text-sm text-primary-foreground/80">
-              {step === 'mobile'
-                ? 'Sign in to explore your marketplace.'
-                : `We sent a verification code to +91 ${mobile}`}
-            </p>
-          </div>
-        </div>
-
-        {/* Modal body */}
-        <div className="px-6 py-6">
+          <CardTitle className="text-xl">
+            {step === 'mobile' ? 'Sign in to Barter' : 'Enter OTP'}
+          </CardTitle>
+          <CardDescription>
+            {step === 'mobile'
+              ? 'We will send a one-time password to your mobile number.'
+              : `Enter the code sent to +91 ${mobile}`}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
           {step === 'mobile' ? (
-            <>
-              <DialogHeader className="mb-5">
-                <DialogTitle className="text-xl font-semibold">
-                  Login with mobile number
-                </DialogTitle>
-                <DialogDescription className="text-sm">
-                  Enter your mobile number to receive a one-time password.
-                </DialogDescription>
-              </DialogHeader>
-
-              <form onSubmit={handleSendOtp} className="space-y-5">
-                <div>
-                  <label
-                    htmlFor="mobile"
-                    className="mb-2 block text-sm font-medium"
-                  >
-                    Mobile number
-                  </label>
-
-                  <div className="flex overflow-hidden rounded-lg border border-input focus-within:ring-2 focus-within:ring-ring">
-                    <span className="flex items-center border-r border-input bg-muted px-3 text-sm font-medium text-muted-foreground">
-                      +91
-                    </span>
-
-                    <input
-                      id="mobile"
-                      type="tel"
-                      inputMode="numeric"
-                      autoComplete="tel-national"
-                      maxLength={10}
-                      placeholder="Enter 10-digit mobile number"
-                      value={mobile}
-                      onChange={(event) => {
-                        setMobile(
-                          event.target.value.replace(/\D/g, '').slice(0, 10),
-                        );
-                        clearError();
-                      }}
-                      className="h-12 min-w-0 flex-1 bg-transparent px-3 text-sm outline-none placeholder:text-muted-foreground"
-                      autoFocus
-                    />
-                  </div>
-                </div>
-
-                {error && (
-                  <p className="text-sm text-destructive">{error}</p>
-                )}
-
-                <button
-                  type="submit"
-                  disabled={isLoading || mobile.length !== 10}
-                  className="flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  {isLoading ? (
-                    <>
-                      <RefreshCw className="h-4 w-4 animate-spin" />
-                      Sending OTP...
-                    </>
-                  ) : (
-                    <>
-                      Continue
-                      <ArrowRight className="h-4 w-4" />
-                    </>
-                  )}
-                </button>
-              </form>
-            </>
+            <form onSubmit={mobileForm.handleSubmit(handleSendOtp)} className="space-y-4">
+              <div className="space-y-1.5">
+                <label htmlFor="mobile" className="text-sm font-medium">
+                  Mobile number
+                </label>
+                <Input
+                  id="mobile"
+                  type="tel"
+                  inputMode="numeric"
+                  maxLength={10}
+                  placeholder="9876543210"
+                  {...mobileForm.register('mobile')}
+                />
+                {mobileForm.formState.errors.mobile ? (
+                  <p className="text-xs text-destructive">
+                    {mobileForm.formState.errors.mobile.message}
+                  </p>
+                ) : null}
+              </div>
+              <Button type="submit" className="w-full" disabled={sendOtp.isPending}>
+                {sendOtp.isPending ? 'Sending...' : 'Send OTP'}
+              </Button>
+            </form>
           ) : (
-            <>
-              <DialogHeader className="mb-5">
-                <DialogTitle className="text-xl font-semibold">
-                  Enter verification code
-                </DialogTitle>
-                <DialogDescription className="text-sm">
-                  Enter the 6-digit code sent to your mobile number.
-                </DialogDescription>
-              </DialogHeader>
-
-              <form onSubmit={handleVerifyOtp} className="space-y-5">
-                <div>
-                  <label
-                    htmlFor="otp"
-                    className="mb-2 block text-sm font-medium"
-                  >
-                    One-time password
-                  </label>
-
-                  <input
-                    id="otp"
-                    type="text"
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    maxLength={6}
-                    placeholder="Enter 6-digit OTP"
-                    value={otp}
-                    onChange={(event) => {
-                      setOtp(
-                        event.target.value.replace(/\D/g, '').slice(0, 6),
-                      );
-                      clearError();
-                    }}
-                    className="h-12 w-full rounded-lg border border-input bg-transparent px-4 text-center text-xl font-semibold tracking-[0.5em] outline-none placeholder:text-sm placeholder:font-normal placeholder:tracking-normal focus:ring-2 focus:ring-ring"
-                    autoFocus
-                  />
-                </div>
-
-                {developmentOtp && (
-                  <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3">
-                    <p className="text-xs font-medium text-amber-700 dark:text-amber-400">
-                      Development OTP: {developmentOtp}
-                    </p>
-                  </div>
-                )}
-
-                {error && (
-                  <p className="text-sm text-destructive">{error}</p>
-                )}
-
+            <form onSubmit={otpForm.handleSubmit(handleVerifyOtp)} className="space-y-4">
+              <div className="space-y-1.5">
+                <label htmlFor="otp" className="text-sm font-medium">
+                  One-time password
+                </label>
+                <Input
+                  id="otp"
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={6}
+                  placeholder="123456"
+                  {...otpForm.register('otp')}
+                />
+                {otpForm.formState.errors.otp ? (
+                  <p className="text-xs text-destructive">
+                    {otpForm.formState.errors.otp.message}
+                  </p>
+                ) : null}
+              </div>
+              <Button type="submit" className="w-full" disabled={verifyOtp.isPending}>
+                {verifyOtp.isPending ? 'Verifying...' : 'Verify & Sign in'}
+              </Button>
+              <div className="flex items-center justify-between text-xs">
                 <button
-                  type="submit"
-                  disabled={isLoading || otp.length !== 6}
-                  className="flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+                  type="button"
+                  onClick={() => setStep('mobile')}
+                  className="flex items-center gap-1 text-muted-foreground hover:text-foreground"
                 >
-                  {isLoading ? (
-                    <>
-                      <RefreshCw className="h-4 w-4 animate-spin" />
-                      Verifying...
-                    </>
-                  ) : (
-                    <>
-                      <CheckCircle2 className="h-4 w-4" />
-                      Verify and Login
-                    </>
-                  )}
+                  <ArrowLeft className="h-3.5 w-3.5" /> Change number
                 </button>
-
-                <div className="flex items-center justify-between text-sm">
-                  <button
-                    type="button"
-                    onClick={handleBack}
-                    className="flex items-center gap-1 text-muted-foreground transition hover:text-foreground"
-                  >
-                    <ArrowLeft className="h-4 w-4" />
-                    Change number
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={handleResendOtp}
-                    disabled={countdown > 0 || isLoading}
-                    className="font-medium text-primary transition hover:opacity-75 disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    {countdown > 0
-                      ? `Resend in ${countdown}s`
-                      : 'Resend OTP'}
-                  </button>
-                </div>
-              </form>
-            </>
+                <button
+                  type="button"
+                  disabled={timer > 0 || sendOtp.isPending}
+                  onClick={handleResend}
+                  className="font-medium text-primary disabled:text-muted-foreground"
+                >
+                  {timer > 0 ? `Resend in ${timer}s` : 'Resend OTP'}
+                </button>
+              </div>
+            </form>
           )}
-
-          <div className="mt-6 flex items-center justify-center gap-2 border-t border-border pt-5 text-xs text-muted-foreground">
-            <ShieldCheck className="h-4 w-4" />
-            Your information is protected and secure.
-          </div>
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
+        </CardContent>
+      </Card>
+    </div>
+  )
 }
